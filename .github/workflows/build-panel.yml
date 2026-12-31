@@ -57,7 +57,7 @@ jobs:
       - name: Verify and apply SwiftUI and runtime patches
         run: |
           set -eu
-          echo "3ec7b2c3e7ccd7dcab6709bdfaec1596a1c497c0b19a58d5871d2f64cbbac5a4  panel-input/OT2-Panel.patch" | shasum -a 256 -c -
+          echo "e90423dd36dbe8421a810fbbeb38298c38b31065392cddf918dd8b96c7f5254d  panel-input/OT2-Panel.patch" | shasum -a 256 -c -
           echo "89f4b9e8ab9e5e7208953db7603c8dd3ae49af3d3259cdbdcd016ab522dbd287  panel-input/ot2-stall.patch" | shasum -a 256 -c -
           git apply --check panel-input/ot2-stall.patch
           git apply panel-input/ot2-stall.patch
@@ -103,7 +103,7 @@ jobs:
       - id: sdk
         run: bash tools/build/ci-input-key.sh
       - id: key
-        run: echo "ipa=compat09-c0f664554489e2-${{ runner.os }}-${{ runner.arch }}-${{ steps.sdk.outputs.ipa }}-$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+        run: echo "ipa=compat09-3d4fb684f9c4a1-${{ runner.os }}-${{ runner.arch }}-${{ steps.sdk.outputs.ipa }}-$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
       - id: ipa
         uses: actions/cache/restore@v4
         with:
@@ -249,7 +249,7 @@ jobs:
       - name: Verify and apply SwiftUI and runtime patches
         run: |
           set -eu
-          echo "3ec7b2c3e7ccd7dcab6709bdfaec1596a1c497c0b19a58d5871d2f64cbbac5a4  panel-input/OT2-Panel.patch" | shasum -a 256 -c -
+          echo "e90423dd36dbe8421a810fbbeb38298c38b31065392cddf918dd8b96c7f5254d  panel-input/OT2-Panel.patch" | shasum -a 256 -c -
           echo "89f4b9e8ab9e5e7208953db7603c8dd3ae49af3d3259cdbdcd016ab522dbd287  panel-input/ot2-stall.patch" | shasum -a 256 -c -
           git apply --check panel-input/ot2-stall.patch
           git apply panel-input/ot2-stall.patch

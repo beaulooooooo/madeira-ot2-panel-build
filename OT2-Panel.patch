@@ -33,7 +33,7 @@
                      Button("Done") { model.menu = false }.buttonStyle(.bordered)
                          .padItem("ss-done", cornerRadius: 12, when: PadSessionMenu.on) { model.menu = false }
                  }
-@@ -10276,3 +10284,110 @@
+@@ -10276,3 +10284,160 @@
          .padItem(id, capsule: true, press: action)
      }
  }
@@ -61,7 +61,28 @@
 +    @State private var available = Set<String>()
 +    @State private var pending = false
 +    @State private var message = "请先进入地图，在非战斗状态下检测。"
-+    @State private var item = ""
++    private struct ItemRow: Identifiable {
++        let id: Int
++        let name: String
++        let limit: Int
++    }
++    @State private var query = ""
++    @State private var items: [ItemRow] = []
++    @State private var selected: ItemRow?
++    private var matches: [ItemRow] {
++        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
++        return items.filter { term.isEmpty || $0.name.localizedCaseInsensitiveContains(term) || String($0.id) == term }
++    }
++    private func loadCatalog() {
++        guard let text = try? String(contentsOf: folder.appendingPathComponent("OT2Control.items"), encoding: .utf8) else { return }
++        var seen = Set<Int>()
++        items = text.split(separator: "\n").compactMap { line -> ItemRow? in
++            let a = line.split(separator: "\t")
++            guard a.count == 4, let id = Int(a[0]), let limit = Int(a[2]),
++                  (1...99999).contains(id), (1...99).contains(limit), seen.insert(id).inserted else { return nil }
++            return ItemRow(id: id, name: String(a[3]), limit: limit)
++        }
++    }
 +    @State private var amount = 1
 +    @State private var confirm = false
 +    private var folder: URL {
@@ -94,6 +115,8 @@
 +                } else {
 +                    switch result {
 +                    case "reset": message = "已恢复全部原倍率"
++                    case "no_target": message = "未找到唯一背包，请返回地图后重试"
++                    case "rejected": message = "游戏拒绝添加，请检查背包容量"
 +                    case "accepted": message = "游戏已接受物品请求，请检查背包"
 +                    case "sent_unverified": message = "已发送，游戏未返回结果。请先检查背包。"
 +                    default: message = "接口未确认执行，请检查游戏状态"
@@ -118,18 +141,45 @@
 +                    row("金钱", "money")
 +                    Button("恢复全部原倍率") { send("reset") }
 +                }
-+                Section("添加物品 · 先另存进度，只使用已确认的物品编号") {
-+                    TextField("物品编号", text: $item).keyboardType(.numberPad)
-+                    Stepper("数量  \(amount)", value: $amount, in: 1...99)
-+                    Button("添加到背包") { confirm = true }
-+                        .disabled(!(1...99999).contains(Int(item) ?? 0))
-+                }.disabled(!available.contains("item"))
++                Section("添加物品") {
++                    if items.isEmpty {
++                        Text("未找到离线物品目录，请检查游戏文件。")
++                    } else {
++                        TextField("搜索中文名称或编号", text: $query)
++                            .autocorrectionDisabled()
++                            .onChange(of: query) { _, _ in selected = nil; amount = 1 }
++                        if let chosen = selected {
++                            Text(chosen.name).font(.headline)
++                            Stepper("数量  \(amount)", value: $amount, in: 1...chosen.limit)
++                            Button("添加到背包") { confirm = true }
++                                .disabled(!available.contains("item"))
++                        }
++                        if !available.contains("item") {
++                            Text("请先检测游戏接口，连接成功后才能添加。").font(.footnote)
++                        }
++                        let result = matches
++                        Text("找到 \(result.count) 项，显示前 \(min(20, result.count)) 项").font(.caption)
++                        ForEach(result.prefix(20)) { entry in
++                            Button {
++                                selected = entry; amount = 1
++                            } label: {
++                                HStack {
++                                    Text(entry.name)
++                                    Spacer()
++                                    Text("#\(entry.id)").foregroundStyle(.secondary)
++                                    if selected?.id == entry.id { Image(systemName: "checkmark.circle.fill") }
++                                }
++                            }.buttonStyle(.borderless)
++                        }
++                    }
++                }
 +            }
++            .onAppear { loadCatalog() }.scrollDismissesKeyboard(.immediately)
 +            .disabled(pending).interactiveDismissDisabled(pending)
 +            .navigationTitle("离线修改器").navigationBarTitleDisplayMode(.inline)
 +            .toolbar { Button("完成") { dismiss() }.disabled(pending) }
-+            .confirmationDialog("添加物品 \(item) × \(amount)？可能随自动存档保存。", isPresented: $confirm, titleVisibility: .visible) {
-+                Button("确认添加") { if let id = Int(item) { send("item", id, amount) } }
++            .confirmationDialog("添加 \(selected?.name ?? "") × \(amount)？可能随自动存档保存。", isPresented: $confirm, titleVisibility: .visible) {
++                Button("确认添加") { if let chosen = selected, available.contains("item") { send("item", chosen.id, amount) } }
 +                Button("取消", role: .cancel) {}
 +            }
 +        }
