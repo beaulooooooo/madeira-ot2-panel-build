@@ -1,0 +1,26 @@
+--- a/build/ntdll-unix/server_ios.c
++++ b/build/ntdll-unix/server_ios.c
+@@ -4469,12 +4469,21 @@
+ static void ios_stuck_store_main(void)
+ {
+     const char *sc = getenv( "MADEIRA_STUCK_CHECK" );
++    const char *adaptive = getenv( "MADEIRA_OT2_STALL_BURST" );
++    const int enabled = adaptive && adaptive[0] == '1' && !adaptive[1];
++    unsigned burst = 0;
+     if (sc && sc[0] == '0') return;
+-    wine_log_write( "[stuck-store] ml-erE093 own 100 ms loop (the thread sampler does not run the check in this session)" );
++    if (enabled) wine_log_write( "[ot2-stall] adaptive 100/40 ms enabled" );
++    else wine_log_write( "[stuck-store] ml-erE093 own 100 ms loop (the thread sampler does not run the check in this session)" );
+     for (;;)
+     {
+-        usleep( 100000 );
++        unsigned long long before = ios_stuck_fixed;
++        usleep( burst ? 40000 : 100000 );
+         ios_stuck_store_check();
++        /* Only a confirmed recovery starts a short burst. Leave the
++           original address, instruction and repeated-sample guards intact. */
++        if (enabled && ios_stuck_fixed != before) burst = 12;
++        else if (burst) --burst;
+     }
+ }
+ 

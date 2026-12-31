@@ -1,0 +1,121 @@
+--- a/app/Madeira/ContentView.swift
++++ b/app/Madeira/ContentView.swift
+@@ -6191,6 +6191,11 @@
+                 .accessibilityLabel("Done editing controls")
+             } else {
+                 // The iOS keyboard for the game, as ⌨ in the portrait key row.
++                if let id = library.current,
++                   library.entries.contains(where: { $0.id == id && $0.steamAppID == 1971650 }),
++                   MadeiraConfig.flag("MADEIRA_OT2_TRAINER", fallback: false) {
++                    OT2TrainerButton()
++                }
+                 glassButton("keyboard") { MetalBackedView.toggleKeyboard() }
+                 glassButton("gamecontroller", dim: !m.visible) { m.visible.toggle() }
+                 if Self.showsLayoutMenu(m) {
+@@ -7643,3 +7648,106 @@
+         if stack { NavigationStack { content } } else { content }
+     }
+ }
++
++
++// The game side acknowledges one request at a time. Never retry an inventory change.
++private struct OT2TrainerButton: View {
++    @State private var open = false
++    var body: some View {
++        Button { open = true } label: {
++            Image(systemName: "slider.horizontal.3")
++                .frame(width: 44, height: 44).background(.thinMaterial, in: Circle())
++        }
++        .accessibilityLabel("八方旅人 2 离线修改器")
++        .sheet(isPresented: $open) { OT2TrainerPanel() }
++    }
++}
++
++private struct OT2TrainerPanel: View {
++    @Environment(\.dismiss) private var dismiss
++    @State private var available = Set<String>()
++    @State private var pending = false
++    @State private var message = "请先进入地图，在非战斗状态下检测。"
++    @State private var item = ""
++    @State private var amount = 1
++    @State private var confirm = false
++    private var folder: URL {
++        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
++            .appendingPathComponent("wine/drive_c/users/mobile/Documents", isDirectory: true)
++    }
++    @MainActor private func send(_ action: String, _ value: Int = 0, _ count: Int = 0) {
++        guard !pending else { return }
++        if action == "probe" { available.removeAll() }
++        pending = true
++        let id = UUID().uuidString
++        let request = "\(id) \(Int(Date().timeIntervalSince1970)) \(action) \(value) \(count)"
++        do {
++            try Data(request.utf8).write(to: folder.appendingPathComponent("OT2Control.request"), options: .atomic)
++        } catch { pending = false; message = "无法写入游戏目录"; return }
++        message = "正在等待游戏响应…"
++        Task { @MainActor in
++            defer { pending = false }
++            for _ in 0..<24 {
++                try? await Task.sleep(nanoseconds: 500_000_000)
++                guard let data = try? Data(contentsOf: folder.appendingPathComponent("OT2Control.reply")),
++                      let line = String(data: data, encoding: .utf8),
++                      line.hasPrefix(id + " ") else { continue }
++                let result = String(line.dropFirst(id.count + 1))
++                if result.hasPrefix("ready ") {
++                    available = Set(result.dropFirst(6).split(separator: ",").map(String.init))
++                    message = available.isEmpty ? "当前版本无匹配的游戏接口" : "已连接，可用功能已点亮"
++                } else if result.hasPrefix("configured ") {
++                    message = value == 1 ? "已恢复原倍率" : "已请求设置为 ×\(value)，请核对下次战斗结算"
++                } else {
++                    switch result {
++                    case "reset": message = "已恢复全部原倍率"
++                    case "accepted": message = "游戏已接受物品请求，请检查背包"
++                    case "sent_unverified": message = "已发送，游戏未返回结果。请先检查背包。"
++                    default: message = "接口未确认执行，请检查游戏状态"
++                    }
++                }
++                return
++            }
++            available.removeAll()
++            message = action == "item" ? "响应超时，请检查背包，避免重复添加" : "未收到游戏端响应，请检查离线模组"
++        }
++    }
++    var body: some View {
++        NavigationStack {
++            Form {
++                Section {
++                    Text(message).font(.callout)
++                    Button("检测游戏接口") { send("probe") }
++                }
++                Section("战斗结算 · 原值保留装备与技能加成") {
++                    row("经验", "exp")
++                    row("JP", "jp")
++                    row("金钱", "money")
++                    Button("恢复全部原倍率") { send("reset") }
++                }
++                Section("添加物品 · 先另存进度，只使用已确认的物品编号") {
++                    TextField("物品编号", text: $item).keyboardType(.numberPad)
++                    Stepper("数量  \(amount)", value: $amount, in: 1...99)
++                    Button("添加到背包") { confirm = true }
++                        .disabled(!(1...99999).contains(Int(item) ?? 0))
++                }.disabled(!available.contains("item"))
++            }
++            .disabled(pending).interactiveDismissDisabled(pending)
++            .navigationTitle("离线修改器").navigationBarTitleDisplayMode(.inline)
++            .toolbar { Button("完成") { dismiss() }.disabled(pending) }
++            .confirmationDialog("添加物品 \(item) × \(amount)？可能随自动存档保存。", isPresented: $confirm, titleVisibility: .visible) {
++                Button("确认添加") { if let id = Int(item) { send("item", id, amount) } }
++                Button("取消", role: .cancel) {}
++            }
++        }
++    }
++    private func row(_ label: String, _ key: String) -> some View {
++        HStack {
++            Text(label)
++            Spacer()
++            ForEach([1, 2, 3, 5], id: \.self) { n in
++                Button(n == 1 ? "原值" : "×\(n)") { send(key, n) }.buttonStyle(.bordered)
++            }
++        }.disabled(!available.contains(key))
++    }
++}
