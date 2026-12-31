@@ -57,22 +57,23 @@ jobs:
       - name: Verify and apply SwiftUI and runtime patches
         run: |
           set -eu
-          echo "d5215c7d4b5990455a6b0244bca9591c0d6108484a22f49eeb20969ae7c8568d  panel-input/OT2-Panel.patch" | shasum -a 256 -c -
+          echo "3ec7b2c3e7ccd7dcab6709bdfaec1596a1c497c0b19a58d5871d2f64cbbac5a4  panel-input/OT2-Panel.patch" | shasum -a 256 -c -
           echo "89f4b9e8ab9e5e7208953db7603c8dd3ae49af3d3259cdbdcd016ab522dbd287  panel-input/ot2-stall.patch" | shasum -a 256 -c -
           git apply --check panel-input/ot2-stall.patch
           git apply panel-input/ot2-stall.patch
           grep -q MADEIRA_OT2_STALL_BURST build/ntdll-unix/server_ios.c
           git apply --check panel-input/OT2-Panel.patch
           git apply panel-input/OT2-Panel.patch
-          grep -q OT2TrainerButton app/Madeira/ContentView.swift
+          test "$(grep -c 'Spacer(); ot2SessionAction' app/Madeira/Library.swift)" = 2
+          grep -q OT2SessionTrainer app/Madeira/Library.swift
           xcodebuild -version
-          xcrun --sdk iphoneos swiftc -frontend -parse app/Madeira/ContentView.swift
+          xcrun --sdk iphoneos swiftc -frontend -parse app/Madeira/Library.swift
       - name: Verify SDK compatibility
         run: |
           python3 tests/host/check-rusage-sdk.py
           python3 - <<'PY'
           from pathlib import Path
-          text=Path('app/Madeira/ContentView.swift').read_text()
+          text=Path('app/Madeira/Library.swift').read_text()
           Path('/tmp/Panel.swift').write_text('import SwiftUI\n'+text[text.index('private struct OT2TrainerButton:'):])
           PY
           xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios17.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" /tmp/Panel.swift
@@ -102,7 +103,7 @@ jobs:
       - id: sdk
         run: bash tools/build/ci-input-key.sh
       - id: key
-        run: echo "ipa=compat09-5a93ec17d07b8f-${{ runner.os }}-${{ runner.arch }}-${{ steps.sdk.outputs.ipa }}-$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+        run: echo "ipa=compat09-c0f664554489e2-${{ runner.os }}-${{ runner.arch }}-${{ steps.sdk.outputs.ipa }}-$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
       - id: ipa
         uses: actions/cache/restore@v4
         with:
@@ -248,16 +249,17 @@ jobs:
       - name: Verify and apply SwiftUI and runtime patches
         run: |
           set -eu
-          echo "d5215c7d4b5990455a6b0244bca9591c0d6108484a22f49eeb20969ae7c8568d  panel-input/OT2-Panel.patch" | shasum -a 256 -c -
+          echo "3ec7b2c3e7ccd7dcab6709bdfaec1596a1c497c0b19a58d5871d2f64cbbac5a4  panel-input/OT2-Panel.patch" | shasum -a 256 -c -
           echo "89f4b9e8ab9e5e7208953db7603c8dd3ae49af3d3259cdbdcd016ab522dbd287  panel-input/ot2-stall.patch" | shasum -a 256 -c -
           git apply --check panel-input/ot2-stall.patch
           git apply panel-input/ot2-stall.patch
           grep -q MADEIRA_OT2_STALL_BURST build/ntdll-unix/server_ios.c
           git apply --check panel-input/OT2-Panel.patch
           git apply panel-input/OT2-Panel.patch
-          grep -q OT2TrainerButton app/Madeira/ContentView.swift
+          test "$(grep -c 'Spacer(); ot2SessionAction' app/Madeira/Library.swift)" = 2
+          grep -q OT2SessionTrainer app/Madeira/Library.swift
           xcodebuild -version
-          xcrun --sdk iphoneos swiftc -frontend -parse app/Madeira/ContentView.swift
+          xcrun --sdk iphoneos swiftc -frontend -parse app/Madeira/Library.swift
       - name: Use the iOS 27 external display API only with a compatible SDK
         run: |
           if [ "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" -lt 27 ]; then

@@ -1,19 +1,40 @@
---- a/app/Madeira/ContentView.swift
-+++ b/app/Madeira/ContentView.swift
-@@ -6191,6 +6191,11 @@
-                 .accessibilityLabel("Done editing controls")
-             } else {
-                 // The iOS keyboard for the game, as ⌨ in the portrait key row.
-+                if let id = library.current,
-+                   library.entries.contains(where: { $0.id == id && $0.steamAppID == 1971650 }),
-+                   MadeiraConfig.flag("MADEIRA_OT2_TRAINER", fallback: false) {
-+                    OT2TrainerButton()
-+                }
-                 glassButton("keyboard") { MetalBackedView.toggleKeyboard() }
-                 glassButton("gamecontroller", dim: !m.visible) { m.visible.toggle() }
-                 if Self.showsLayoutMenu(m) {
-@@ -7643,3 +7648,106 @@
-         if stack { NavigationStack { content } } else { content }
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -7141,6 +7141,14 @@
+ 
+     /// The Session menu is a main page and three sub-pages (Touch look, Overlay style, More).
+     /// Controller binds, Gyro aim & turbo and Friends stay pages of their own.
++    @ViewBuilder private var ot2SessionAction: some View {
++        if let id = model.current,
++           model.entries.contains(where: { $0.id == id && $0.steamAppID == 1971650 }),
++           MadeiraConfig.flag("MADEIRA_OT2_TRAINER", fallback: false) {
++            OT2TrainerButton()
++        }
++    }
++
+     @ViewBuilder private var menu: some View {
+         if sessionTabs { sessionTabsMenu } else { classicMenu }
+     }
+@@ -7254,7 +7262,7 @@
+     private var sessionMainScroll: some View {
+         ScrollView {
+             VStack(alignment: .leading, spacing: 14) {
+-                HStack { Label("Session", systemImage: "gamecontroller.fill").font(.title2.bold()); Spacer(); Button("Done") { model.menu = false }.buttonStyle(.bordered) }
++                HStack { Label("Session", systemImage: "gamecontroller.fill").font(.title2.bold()); Spacer(); ot2SessionAction; Button("Done") { model.menu = false }.buttonStyle(.bordered) }
+                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                     Button { controls.visible.toggle() } label: {
+                         SessionTileLabel(title: "Touch controls", symbol: "hand.tap", on: controls.visible)
+@@ -7517,7 +7525,7 @@
+         VStack(spacing: 0) {
+             VStack(spacing: 10) {
+                 HStack {
+-                    Label("Session", systemImage: "gamecontroller.fill").font(.title2.bold()); Spacer()
++                    Label("Session", systemImage: "gamecontroller.fill").font(.title2.bold()); Spacer(); ot2SessionAction
+                     Button("Done") { model.menu = false }.buttonStyle(.bordered)
+                         .padItem("ss-done", cornerRadius: 12, when: PadSessionMenu.on) { model.menu = false }
+                 }
+@@ -10276,3 +10284,110 @@
+         .padItem(id, capsule: true, press: action)
      }
  }
 +
@@ -23,9 +44,13 @@
 +    @State private var open = false
 +    var body: some View {
 +        Button { open = true } label: {
-+            Image(systemName: "slider.horizontal.3")
-+                .frame(width: 44, height: 44).background(.thinMaterial, in: Circle())
++            Label("中文修改器", systemImage: "slider.horizontal.3")
++                .font(.subheadline.weight(.semibold))
++                .lineLimit(1).minimumScaleFactor(0.75)
++                .frame(minHeight: 30)
 +        }
++        .buttonStyle(.borderedProminent)
++        .accessibilityIdentifier("OT2SessionTrainer")
 +        .accessibilityLabel("八方旅人 2 离线修改器")
 +        .sheet(isPresented: $open) { OT2TrainerPanel() }
 +    }
