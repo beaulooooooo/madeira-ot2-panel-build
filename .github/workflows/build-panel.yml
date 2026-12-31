@@ -23,13 +23,27 @@ env:
 
 jobs:
   plan:
-    runs-on: xcode-27
+    runs-on: macos-latest
     outputs:
       ipa: ${{ steps.key.outputs.ipa }}
       reuse: ${{ steps.ipa.outputs.cache-hit }}
       sdk: ${{ steps.sdk.outputs.key }}
       ipaenv: ${{ steps.sdk.outputs.ipa }}
     steps:
+      - name: Select available Xcode
+        run: |
+          set -eu
+          best=$(python3 - <<'PY'
+          import re,glob
+          versions=[]
+          for path in glob.glob('/Applications/Xcode_*.app'):
+              m=re.fullmatch(r'/Applications/Xcode_([0-9.]+)\.app',path)
+              if m:versions.append((tuple(map(int,m.group(1).split('.'))),path))
+          print(max(versions)[1] if versions else '/Applications/Xcode.app')
+          PY
+          )
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$best/Contents/Developer" xcodebuild -version
       - uses: actions/checkout@v4
         with:
           repository: willfaust/Madeira
@@ -98,11 +112,25 @@ jobs:
   reuse:
     needs: plan
     if: needs.plan.outputs.reuse == 'true'
-    runs-on: xcode-27
+    runs-on: macos-latest
     env:
       MADEIRA_PLANNED_SDK: ${{ needs.plan.outputs.sdk }}
       MADEIRA_RUNTIME_SDK: ${{ needs.plan.outputs.sdk }}
     steps:
+      - name: Select available Xcode
+        run: |
+          set -eu
+          best=$(python3 - <<'PY'
+          import re,glob
+          versions=[]
+          for path in glob.glob('/Applications/Xcode_*.app'):
+              m=re.fullmatch(r'/Applications/Xcode_([0-9.]+)\.app',path)
+              if m:versions.append((tuple(map(int,m.group(1).split('.'))),path))
+          print(max(versions)[1] if versions else '/Applications/Xcode.app')
+          PY
+          )
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$best/Contents/Developer" xcodebuild -version
       - uses: actions/checkout@v4
         with:
           repository: willfaust/Madeira
@@ -132,11 +160,25 @@ jobs:
   llvm:
     needs: plan
     if: needs.plan.outputs.reuse != 'true'
-    runs-on: xcode-27
+    runs-on: macos-latest
     env:
       MADEIRA_PLANNED_SDK: ${{ needs.plan.outputs.sdk }}
     timeout-minutes: 360
     steps:
+      - name: Select available Xcode
+        run: |
+          set -eu
+          best=$(python3 - <<'PY'
+          import re,glob
+          versions=[]
+          for path in glob.glob('/Applications/Xcode_*.app'):
+              m=re.fullmatch(r'/Applications/Xcode_([0-9.]+)\.app',path)
+              if m:versions.append((tuple(map(int,m.group(1).split('.'))),path))
+          print(max(versions)[1] if versions else '/Applications/Xcode.app')
+          PY
+          )
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$best/Contents/Developer" xcodebuild -version
       - uses: actions/checkout@v4
         with:
           repository: willfaust/Madeira
@@ -176,13 +218,27 @@ jobs:
   fex:
     needs: plan
     if: needs.plan.outputs.reuse != 'true'
-    runs-on: xcode-27
+    runs-on: macos-latest
     env:
       MADEIRA_PLANNED_SDK: ${{ needs.plan.outputs.sdk }}
     timeout-minutes: 360
     outputs:
       key: ${{ steps.key.outputs.key }}
     steps:
+      - name: Select available Xcode
+        run: |
+          set -eu
+          best=$(python3 - <<'PY'
+          import re,glob
+          versions=[]
+          for path in glob.glob('/Applications/Xcode_*.app'):
+              m=re.fullmatch(r'/Applications/Xcode_([0-9.]+)\.app',path)
+              if m:versions.append((tuple(map(int,m.group(1).split('.'))),path))
+          print(max(versions)[1] if versions else '/Applications/Xcode.app')
+          PY
+          )
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$best/Contents/Developer" xcodebuild -version
       - uses: actions/checkout@v4
         with:
           repository: willfaust/Madeira
@@ -220,13 +276,27 @@ jobs:
   i386:
     needs: plan
     if: needs.plan.outputs.reuse != 'true'
-    runs-on: xcode-27
+    runs-on: macos-latest
     env:
       MADEIRA_PLANNED_SDK: ${{ needs.plan.outputs.sdk }}
     timeout-minutes: 360
     outputs:
       key: ${{ steps.key.outputs.key }}
     steps:
+      - name: Select available Xcode
+        run: |
+          set -eu
+          best=$(python3 - <<'PY'
+          import re,glob
+          versions=[]
+          for path in glob.glob('/Applications/Xcode_*.app'):
+              m=re.fullmatch(r'/Applications/Xcode_([0-9.]+)\.app',path)
+              if m:versions.append((tuple(map(int,m.group(1).split('.'))),path))
+          print(max(versions)[1] if versions else '/Applications/Xcode.app')
+          PY
+          )
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$best/Contents/Developer" xcodebuild -version
       - uses: actions/checkout@v4
         with:
           repository: willfaust/Madeira
@@ -274,7 +344,7 @@ jobs:
   runtime:
     needs: [plan, llvm]
     if: needs.plan.outputs.reuse != 'true'
-    runs-on: xcode-27
+    runs-on: macos-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -285,6 +355,20 @@ jobs:
       MADEIRA_RUNTIME_SDK: ${{ needs.plan.outputs.sdk }}
       MADEIRA_RUNTIME_REUSE: '1'
     steps:
+      - name: Select available Xcode
+        run: |
+          set -eu
+          best=$(python3 - <<'PY'
+          import re,glob
+          versions=[]
+          for path in glob.glob('/Applications/Xcode_*.app'):
+              m=re.fullmatch(r'/Applications/Xcode_([0-9.]+)\.app',path)
+              if m:versions.append((tuple(map(int,m.group(1).split('.'))),path))
+          print(max(versions)[1] if versions else '/Applications/Xcode.app')
+          PY
+          )
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$best/Contents/Developer" xcodebuild -version
       - uses: actions/checkout@v4
         with:
           repository: willfaust/Madeira
@@ -323,7 +407,7 @@ jobs:
   app:
     needs: [plan, llvm, fex, i386, runtime]
     if: needs.plan.outputs.reuse != 'true'
-    runs-on: xcode-27
+    runs-on: macos-latest
     env:
       MADEIRA_PLANNED_SDK: ${{ needs.plan.outputs.sdk }}
       MADEIRA_PLANNED_IPA: ${{ needs.plan.outputs.ipaenv }}
@@ -331,6 +415,20 @@ jobs:
       MADEIRA_RUNTIME_REUSE: '1'
     timeout-minutes: 360
     steps:
+      - name: Select available Xcode
+        run: |
+          set -eu
+          best=$(python3 - <<'PY'
+          import re,glob
+          versions=[]
+          for path in glob.glob('/Applications/Xcode_*.app'):
+              m=re.fullmatch(r'/Applications/Xcode_([0-9.]+)\.app',path)
+              if m:versions.append((tuple(map(int,m.group(1).split('.'))),path))
+          print(max(versions)[1] if versions else '/Applications/Xcode.app')
+          PY
+          )
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$best/Contents/Developer" xcodebuild -version
       - uses: actions/checkout@v4
         with:
           submodules: recursive
